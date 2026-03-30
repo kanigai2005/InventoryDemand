@@ -26,7 +26,7 @@ export const getDashboardSummary = () =>
   apiFetch<{
     total_products: number; total_records: number; slow_movers: number;
     hero_products: number; current_season: string; season_emoji: string;
-    total_users: number; today_actions: number; categories: string[]; regions: string[];
+    total_users: number; today_actions: number; categories: string[];
   }>('/api/dashboard/summary');
 
 export const getCategoryHealth = () =>
@@ -34,15 +34,11 @@ export const getCategoryHealth = () =>
     '/api/dashboard/category-health'
   );
 
-export const getRegionalPerformance = () =>
-  apiFetch<{ data: { region: string; avg_stock_level: number; total_units_sold: number; products: number }[] }>(
-    '/api/dashboard/regional-performance'
-  );
 
 // ── Alerts ────────────────────────────────────────────────────────────────────
 export const getAlerts = () =>
   apiFetch<{
-    alerts: { product_id: string; product: string; stock: number; days_left: number; daily_demand: number; risk_level: string; confidence: number; category: string; region: string }[];
+    alerts: { product_id: string; product: string; stock: number; days_left: number; daily_demand: number; risk_level: string; confidence: number; category: string }[];
     summary: { critical: number; high: number; medium: number; total: number };
   }>('/api/alerts');
 
@@ -63,25 +59,15 @@ export const getDynamicPrice = (productId: string) =>
     recommended_price: number; price_change_pct: number; daily_demand: number; days_left: number;
     stock: number; model_used: string; confidence: number; rop: number; eoq: number;
     recommendation: { action: string; urgency: string; recommended_quantity: number; reorder_point: number; economic_order_quantity: number; days_of_stock: number; confidence: number };
-    category: string; region: string; season: string;
+    category: string; season: string;
   }>(`/api/pricing/${productId}`);
 
 // ── Inventory Ops ─────────────────────────────────────────────────────────────
 export const updateInventory = (data: { product_id: string; operation: string; quantity: number; username: string }) =>
   apiFetch<{ success: boolean; message: string }>('/api/inventory/update', { method: 'POST', body: JSON.stringify(data) });
 
-export const registerProduct = (data: { name: string; category: string; region: string; stock: number; price: number; username: string }) =>
+export const registerProduct = (data: { name: string; category: string; stock: number; price: number; username: string }) =>
   apiFetch<{ success: boolean; product_id: string; message: string }>('/api/products/register', { method: 'POST', body: JSON.stringify(data) });
-
-// ── History ───────────────────────────────────────────────────────────────────
-export const getHistory = (params?: { product_id?: string; category?: string; region?: string; limit?: number }) => {
-  const qs = new URLSearchParams();
-  if (params?.product_id) qs.set('product_id', params.product_id);
-  if (params?.category) qs.set('category', params.category);
-  if (params?.region) qs.set('region', params.region);
-  if (params?.limit) qs.set('limit', String(params.limit));
-  return apiFetch<{ data: Record<string, unknown>[]; total: number; showing: number }>(`/api/history?${qs}`);
-};
 
 // ── Users ─────────────────────────────────────────────────────────────────────
 export const getUsers = () =>

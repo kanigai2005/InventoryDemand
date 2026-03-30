@@ -1,58 +1,122 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { getDashboardSummary, getCategoryHealth, getRegionalPerformance, getSeason } from '@/lib/api';
+import { getDashboardSummary, getCategoryHealth } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 
 interface Summary {
-  total_products: number; total_records: number; slow_movers: number;
-  hero_products: number; current_season: string; season_emoji: string;
-  total_users: number; today_actions: number;
+  total_products: number;
+  total_records: number;
+  slow_movers: number;
 }
 
 interface CategoryHealth {
-  category: string; avg_stock: number; avg_daily_sales: number;
-  turnover_ratio: number; health_score: number;
+  category: string;
+  avg_stock: number;
+  avg_daily_sales: number;
+  health_score: number;
 }
 
-interface RegionalData {
-  region: string; avg_stock_level: number; total_units_sold: number; products: number;
-}
+// ── Simple SVG Bar Chart ──────────────────────────────────────────────────────
+function BarChart({ data }: { data: CategoryHealth[] }) {
+  if (!data.length) return null;
 
-interface SeasonData {
-  name: string; emoji: string; months: string; tip: string; demand_multiplier: number; festival: string;
-}
+  const barW = 36;
+  const gap = 28;
+  const chartH = 220;
+  const paddingX = 60;
+  const paddingY = 30;
+  const totalW = paddingX * 2 + data.length * (barW * 2 + gap + 20);
 
-function MetricCard({ icon, label, value, sub, color }: { icon: string; label: string; value: string | number; sub?: string; color: string }) {
+  const maxVal = Math.max(...data.flatMap(d => [d.avg_stock, d.avg_daily_sales]), 1);
+  const scale = (v: number) => (v / maxVal) * chartH;
+
   return (
-    <div className={`metric-card ${color}`} style={{ cursor: 'default' }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-        <div>
-          <p style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.5rem' }}>{label}</p>
-          <p style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>{value}</p>
-          {sub && <p style={{ fontSize: '0.775rem', color: 'var(--text-secondary)', marginTop: '0.4rem' }}>{sub}</p>}
-        </div>
-        <span style={{ fontSize: '2rem', opacity: 0.8 }}>{icon}</span>
-      </div>
+    <div style={{ overflowX: 'auto', width: '100%' }}>
+      <svg
+        viewBox={`0 0 ${totalW} ${chartH + paddingY + 60}`}
+        width="100%"
+        style={{ minWidth: Math.min(totalW, 600) }}
+      >
+        {/* Y grid lines */}
+        {[0, 0.25, 0.5, 0.75, 1].map(frac => {
+          const y = paddingY + chartH - frac * chartH;
+          return (
+            <g key={frac}>
+              <line x1={paddingX - 8} y1={y} x2={totalW - paddingX + 8} y2={y}
+                stroke="rgba(255,255,255,0.07)" strokeWidth={1} />
+              <text x={paddingX - 12} y={y + 4} textAnchor="end"
+                fontSize={10} fill="rgba(255,255,255,0.35)">
+                {Math.round(frac * maxVal)}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* Bars */}
+        {data.map((d, i) => {
+          const x = paddingX + i * (barW * 2 + gap + 20);
+          const stockH = scale(d.avg_stock);
+          const salesH = scale(d.avg_daily_sales);
+          return (
+            <g key={d.category}>
+              {/* Stock bar */}
+              <rect
+                x={x} y={paddingY + chartH - stockH}
+                width={barW} height={stockH} rx={4}
+                fill="url(#stockGrad)" opacity={0.9}
+              />
+              {/* Sales bar */}
+              <rect
+                x={x + barW + 4} y={paddingY + chartH - salesH}
+                width={barW} height={salesH} rx={4}
+                fill="url(#salesGrad)" opacity={0.9}
+              />
+              {/* Category label */}
+              <text
+                x={x + barW + 2} y={paddingY + chartH + 18}
+                textAnchor="middle" fontSize={10}
+                fill="rgba(255,255,255,0.55)"
+              >
+                {d.category.length > 9 ? d.category.slice(0, 9) + '…' : d.category}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* Legend */}
+        <rect x={paddingX} y={paddingY + chartH + 36} width={12} height={12} rx={3} fill="url(#stockGrad)" />
+        <text x={paddingX + 16} y={paddingY + chartH + 46} fontSize={11} fill="rgba(255,255,255,0.6)">Avg Stock</text>
+        <rect x={paddingX + 90} y={paddingY + chartH + 36} width={12} height={12} rx={3} fill="url(#salesGrad)" />
+        <text x={paddingX + 106} y={paddingY + chartH + 46} fontSize={11} fill="rgba(255,255,255,0.6)">Avg Daily Sales</text>
+
+        <defs>
+          <linearGradient id="stockGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#6366f1" />
+            <stop offset="100%" stopColor="#4f46e5" />
+          </linearGradient>
+          <linearGradient id="salesGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#10b981" />
+            <stop offset="100%" stopColor="#059669" />
+          </linearGradient>
+        </defs>
+      </svg>
     </div>
   );
 }
 
+// ── Page ──────────────────────────────────────────────────────────────────────
 export default function DashboardPage() {
   const { user } = useAuth();
   const [summary, setSummary] = useState<Summary | null>(null);
   const [categories, setCategories] = useState<CategoryHealth[]>([]);
-  const [regions, setRegions] = useState<RegionalData[]>([]);
-  const [season, setSeason] = useState<SeasonData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([getDashboardSummary(), getCategoryHealth(), getRegionalPerformance(), getSeason()])
-      .then(([s, c, r, se]) => {
+    Promise.all([getDashboardSummary(), getCategoryHealth()])
+      .then(([s, c]) => {
         setSummary(s);
         setCategories(c.data);
-        setRegions(r.data);
-        setSeason(se);
       })
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
@@ -79,111 +143,41 @@ export default function DashboardPage() {
     </div>
   );
 
-  const healthColor = (score: number) =>
-    score >= 70 ? '#10b981' : score >= 40 ? '#f59e0b' : '#f43f5e';
-
   return (
-    <div className="animate-fadeIn">
+    <div className="animate-fadeIn" style={{ maxWidth: 900, margin: '0 auto' }}>
       {/* Header */}
-      <div className="page-header" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <h1 className="page-title">
-            <span className="gradient-text">Inventory Dashboard</span>
-          </h1>
-          <p className="page-subtitle">
-            Welcome back, <strong style={{ color: 'var(--text-primary)' }}>{user?.username}</strong> · {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-          </p>
-        </div>
+      <div style={{ marginBottom: '2rem' }}>
+        <h1 style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
+          Dashboard
+        </h1>
+        <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+          Welcome back, <strong style={{ color: 'var(--text-primary)' }}>{user?.username}</strong>
+        </p>
+      </div>
 
-        {season && (
-          <div className="glass-card-static" style={{ padding: '0.875rem 1.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <span style={{ fontSize: '2rem' }}>{season.emoji}</span>
+      {/* KPI Row */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', marginBottom: '2rem' }}>
+        {[
+          { icon: '📦', label: 'Total Products', value: summary?.total_products ?? 0 },
+          { icon: '📋', label: 'Total Records', value: (summary?.total_records ?? 0).toLocaleString('en-IN') },
+          { icon: '⚠️', label: 'Slow Movers', value: summary?.slow_movers ?? 0 },
+        ].map(({ icon, label, value }) => (
+          <div key={label} className="glass-card-static" style={{ padding: '1.25rem 1.5rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            <span style={{ fontSize: '1.75rem' }}>{icon}</span>
             <div>
-              <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{season.name} Season</div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{season.festival} · {season.months}</div>
-              <div style={{ fontSize: '0.72rem', color: '#10b981', marginTop: 2 }}>
-                {season.demand_multiplier > 1 ? `↑ ${((season.demand_multiplier - 1) * 100).toFixed(0)}% demand boost` : 'Normal demand'}
-              </div>
+              <p style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</p>
+              <p style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1 }}>{value}</p>
             </div>
           </div>
-        )}
+        ))}
       </div>
 
-      {/* Season tip */}
-      {season && (
-        <div className="alert-banner info" style={{ marginBottom: '1.5rem' }}>
-          <span>💡</span>
-          <span><strong>Seasonal Insight:</strong> {season.tip}</span>
-        </div>
-      )}
-
-      {/* KPI Grid */}
-      <div className="stagger" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
-        <MetricCard icon="📦" label="Total Products" value={summary?.total_products ?? 0} sub="registered in system" color="indigo" />
-        <MetricCard icon="📈" label="Data Records" value={summary?.total_records?.toLocaleString('en-IN') ?? 0} sub="transaction history" color="sky" />
-        <MetricCard icon="⚠️" label="Slow Movers" value={summary?.slow_movers ?? 0} sub="30+ days of stock" color="amber" />
-        <MetricCard icon="🚀" label="Hero Products" value={summary?.hero_products ?? 0} sub="fast-selling items" color="emerald" />
-        <MetricCard icon="👥" label="Total Users" value={summary?.total_users ?? 0} sub="active accounts" color="rose" />
-        <MetricCard icon="🕐" label="Today's Actions" value={summary?.today_actions ?? 0} sub="audit events" color="orange" />
-      </div>
-
-      {/* Bottom Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', flexWrap: 'wrap' }}>
-        {/* Category Health */}
-        <div className="glass-card-static" style={{ padding: '1.5rem' }}>
-          <h3 style={{ fontWeight: 700, fontSize: '1rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span>🏷️</span> Category Health Score
-          </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
-            {categories.map(cat => (
-              <div key={cat.category}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                  <span style={{ fontSize: '0.875rem', fontWeight: 500 }}>{cat.category}</span>
-                  <span style={{ fontSize: '0.875rem', fontWeight: 700, color: healthColor(cat.health_score) }}>
-                    {cat.health_score.toFixed(1)}%
-                  </span>
-                </div>
-                <div className="progress-bar-wrap">
-                  <div className="progress-bar-fill" style={{
-                    width: `${cat.health_score}%`,
-                    background: `linear-gradient(90deg, ${healthColor(cat.health_score)}, ${healthColor(cat.health_score)}88)`,
-                  }} />
-                </div>
-                <div style={{ display: 'flex', gap: '1rem', marginTop: '0.25rem' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Avg Stock: {cat.avg_stock.toFixed(0)}</span>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Daily Sales: {cat.avg_daily_sales.toFixed(1)}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Regional Performance */}
-        <div className="glass-card-static" style={{ padding: '1.5rem' }}>
-          <h3 style={{ fontWeight: 700, fontSize: '1rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span>🗺️</span> Regional Performance
-          </h3>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Region</th>
-                <th>Avg Stock</th>
-                <th>Units Sold</th>
-                <th>Products</th>
-              </tr>
-            </thead>
-            <tbody>
-              {regions.map(r => (
-                <tr key={r.region}>
-                  <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{r.region}</td>
-                  <td>{r.avg_stock_level.toFixed(0)}</td>
-                  <td style={{ color: '#10b981', fontWeight: 600 }}>{r.total_units_sold.toLocaleString('en-IN')}</td>
-                  <td><span className="badge badge-indigo">{r.products}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {/* Chart Card */}
+      <div className="glass-card-static" style={{ padding: '1.75rem' }}>
+        <h2 style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
+          📊 Sales &amp; Stock Report — by Category
+        </h2>
+        <BarChart data={categories} />
       </div>
     </div>
   );

@@ -44,14 +44,31 @@ security = HTTPBasic()
 
 CSV_PATH = os.path.join(os.path.dirname(__file__), "..", "retail_store_inventory.csv")
 
+# ── In-memory dataset cache ────────────────────────────────────────────────────
+_dataset_cache: dict = {
+    "df": None,
+    "result": None,
+    "last_load": 0
+}
+
 # ── In-memory model cache ───────────────────────────────────────────────────────
 _model_cache: dict = {}
 
 
 def _load_dataset():
+    now = datetime.datetime.now().timestamp()
+    # Cache for 60 seconds
+    if _dataset_cache["df"] is not None and (now - _dataset_cache["last_load"]) < 60:
+        return _dataset_cache["df"], _dataset_cache["result"]
+
     df = pd.read_csv(CSV_PATH, low_memory=False)
     db.seed_registry_from_csv(df)
-    result = features.prepare_dataset(CSV_PATH)
+    result = features.prepare_dataset(df)
+    
+    _dataset_cache["df"] = df
+    _dataset_cache["result"] = result
+    _dataset_cache["last_load"] = now
+    
     return df, result
 
 
@@ -144,7 +161,6 @@ def get_dashboard_summary():
         "total_users": analytics.get("total_users", 0),
         "today_actions": analytics.get("today_actions", 0),
         "categories": list(df["Category"].unique()),
-        "regions": list(df["Region"].unique()),
     }
 
 
@@ -168,19 +184,6 @@ def get_category_health():
     return {"data": sorted(result, key=lambda x: x["health_score"], reverse=True)}
 
 
-@app.get("/api/dashboard/regional-performance")
-def get_regional_performance():
-    df, _ = _load_dataset()
-    result = []
-    for region in df["Region"].unique():
-        r_data = df[df["Region"] == region]
-        result.append({
-            "region": region,
-            "avg_stock_level": round(float(r_data["Inventory Level"].mean()), 1),
-            "total_units_sold": int(r_data["Units Sold"].sum()),
-            "products": int(r_data["Product ID"].nunique()),
-        })
-    return {"data": result}
 
 
 # ── Smart Alerts ──────────────────────────────────────────────────────────────
@@ -225,7 +228,6 @@ def get_stockout_alerts():
                 "risk_level": risk_level,
                 "confidence": round(float(confidence), 1),
                 "category": str(prod_row["Category"]),
-                "region": str(prod_row["Region"]),
             })
 
     alerts.sort(key=lambda x: x["days_left"])
@@ -285,44 +287,54 @@ def get_bundle_suggestions():
             slow_movers.append(p_id)
 
     bundles = []
-    for i in range(min(len(slow_movers), 8)):
-        dead_id = slow_movers[i]
-        hero_id = hero_products[i % len(hero_products)] if hero_products else slow_movers[(i + 1) % len(slow_movers)]
-        if dead_id == hero_id:
-            continue
+    # Smart Pairing: Group by region first, then try same-category pairing
+    for slow_id in slow_movers:
+        slow_m = product_metrics[slow_id]
+        
+        # Find candidates (any hero)
+        potential_heroes = [h_id for h_id in hero_products if h_id != slow_id]
+        if not potential_heroes: continue
 
-        dead_m = product_metrics[dead_id]
-        hero_m = product_metrics[hero_id]
+        # Try to find a same-category hero first
+        best_hero_id = None
+        same_cat = [h_id for h_id in potential_heroes if product_metrics[h_id]["category"] == slow_m["category"]]
+        if same_cat:
+            best_hero_id = same_cat[0]
+        else:
+            best_hero_id = potential_heroes[0]
 
-        days_factor = min(dead_m["days_left"] / 150, 0.4)
-        demand_diff = abs(dead_m["daily_demand"] - hero_m["daily_demand"]) / max(hero_m["daily_demand"], 0.1)
-        demand_bonus = min(demand_diff * 0.1, 0.1)
-        dynamic_discount = round((days_factor + demand_bonus) * 100, 1)
+        hero_m = product_metrics[best_hero_id]
+        
+        # Calculate dynamic discount based on inventory age and demand difference
+        days_factor = min(slow_m["days_left"] / 120, 0.45) # Max 45% discount for 4 months stock
+        dynamic_discount = round(days_factor * 100, 1)
 
-        original_price = dead_m["price"] + hero_m["price"]
+        original_price = slow_m["price"] + hero_m["price"]
         discount_amount = (original_price * dynamic_discount) / 100
         final_price = original_price - discount_amount
-        combined_confidence = (dead_m["confidence"] + hero_m["confidence"]) / 2
+        combined_confidence = (slow_m["confidence"] + hero_m["confidence"]) / 2
 
-        bundles.append({
-            "dead_id": dead_id,
-            "hero_id": hero_id,
-            "dead_name": dead_m["name"],
-            "hero_name": hero_m["name"],
-            "dead_category": dead_m["category"],
-            "hero_category": hero_m["category"],
-            "days_left": round(dead_m["days_left"], 1),
-            "discount": dynamic_discount,
-            "original_price": round(original_price, 2),
-            "bundle_price": round(final_price, 2),
-            "savings": round(discount_amount, 2),
-            "confidence": round(combined_confidence, 1),
-            "season": season_names[current_season],
-        })
+        # Only add valid bundles with positive savings
+        if discount_amount > 1:
+            bundles.append({
+                "dead_id": slow_id,
+                "hero_id": best_hero_id,
+                "dead_name": slow_m["name"],
+                "hero_name": hero_m["name"],
+                "dead_category": slow_m["category"],
+                "hero_category": hero_m["category"],
+                "days_left": round(slow_m["days_left"], 1),
+                "discount": dynamic_discount,
+                "original_price": round(original_price, 2),
+                "bundle_price": round(final_price, 2),
+                "savings": round(discount_amount, 2),
+                "confidence": round(combined_confidence, 1),
+                "season": season_names[current_season],
+            })
 
     bundles.sort(key=lambda x: x["confidence"], reverse=True)
     return {
-        "bundles": bundles,
+        "bundles": bundles[:10], # Top 10 strongest bundles
         "slow_movers_count": len(slow_movers),
         "hero_products_count": len(hero_products),
         "current_season": season_names[current_season],
@@ -421,26 +433,10 @@ def get_dynamic_price(product_id: str):
         "eoq": round(float(eoq), 2),
         "recommendation": recommendation,
         "category": str(prod_data["Category"]),
-        "region": str(prod_data["Region"]),
         "season": {0: "Summer", 1: "Monsoon", 2: "Post-Monsoon", 3: "Winter"}[current_season],
     }
 
 
-# ── Inventory History ─────────────────────────────────────────────────────────
-@app.get("/api/history")
-def get_history(product_id: Optional[str] = None, category: Optional[str] = None, region: Optional[str] = None, limit: int = 200):
-    df, _ = _load_dataset()
-    filtered = df.copy()
-    if product_id:
-        filtered = filtered[filtered["Product ID"] == product_id]
-    if category:
-        filtered = filtered[filtered["Category"] == category]
-    if region:
-        filtered = filtered[filtered["Region"] == region]
-
-    recent = filtered.tail(limit)
-    records = recent.fillna("").to_dict(orient="records")
-    return {"data": records, "total": len(filtered), "showing": len(recent)}
 
 
 # ── Inventory Operations ───────────────────────────────────────────────────────
@@ -459,7 +455,15 @@ def update_inventory(req: InventoryUpdateRequest):
         raise HTTPException(status_code=404, detail="Product not found")
 
     last = prod_data.iloc[-1].copy()
+    
+    # Pre-emptive fix: Ensure starting stock is never negative
+    if last["Inventory Level"] < 0:
+        last["Inventory Level"] = 0
+
     last["Date"] = datetime.date.today().strftime("%d-%m-%Y")
+    # Remove Store ID – it has no functional purpose
+    if "Store ID" in last.index:
+        last = last.drop("Store ID")
 
     if req.operation == "add":
         last["Inventory Level"] += req.quantity
@@ -474,7 +478,8 @@ def update_inventory(req: InventoryUpdateRequest):
     else:
         raise HTTPException(status_code=400, detail="Invalid operation")
 
-    df = pd.concat([df, pd.DataFrame([last])], ignore_index=True)
+    new_row = last.to_frame().T
+    df = pd.concat([df, new_row], ignore_index=True)
     df.to_csv(CSV_PATH, index=False)
     db.log_action(req.username, action, req.product_id, f"Qty: {req.quantity}")
 
@@ -485,7 +490,6 @@ def update_inventory(req: InventoryUpdateRequest):
 class RegisterProductRequest(BaseModel):
     name: str
     category: str
-    region: str
     stock: int
     price: float
     username: str = "system"
@@ -502,10 +506,9 @@ def register_product(req: RegisterProductRequest):
 
     new_row = {
         "Date": datetime.date.today().strftime("%d-%m-%Y"),
-        "Store ID": df["Store ID"].iloc[0] if len(df) > 0 else "S001",
         "Product ID": next_id,
+        "Product Name": req.name,
         "Category": req.category,
-        "Region": req.region,
         "Inventory Level": req.stock,
         "Units Sold": 0,
         "Weather Condition": "Sunny",

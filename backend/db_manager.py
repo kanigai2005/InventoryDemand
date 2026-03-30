@@ -130,22 +130,47 @@ def get_product_category(p_id):
         return "Uncategorized"
 
 def seed_registry_from_csv(df):
-    """Populate product registry from CSV data"""
+    """Populate product registry from CSV data efficiently"""
     try:
         conn = sqlite3.connect('users.db')
         c = conn.cursor()
         
-        for _, row in df.iterrows():
-            p_id = row['Product ID']
-            # Check if already exists
-            c.execute("SELECT product_id FROM product_registry WHERE product_id=?", (p_id,))
-            if c.fetchone() is None:
-                category = row.get('Category', 'Unknown')
-                # Use Product ID as fallback name
-                name = f"Product {p_id}"
-                c.execute("INSERT INTO product_registry (product_id, original_name, category) VALUES (?, ?, ?)",
-                         (p_id, name, category))
+        # Get existing product IDs in one go
+        c.execute("SELECT product_id FROM product_registry")
+        existing_ids = {row[0] for row in c.fetchall()}
         
+        # Get unique products from CSV
+        cols = ['Product ID', 'Category']
+        if 'Product Name' in df.columns:
+            cols.append('Product Name')
+        unique_prods = df[cols].drop_duplicates('Product ID')
+        
+        to_insert = []
+        to_update = []
+        for _, row in unique_prods.iterrows():
+            p_id = row['Product ID']
+            category = row.get('Category', 'Unknown')
+            # Use Product Name column if available, else fallback
+            if 'Product Name' in row and str(row['Product Name']).strip() and row['Product Name'] != p_id:
+                name = str(row['Product Name']).strip()
+            else:
+                name = f"Product {p_id}"
+            if p_id not in existing_ids:
+                to_insert.append((p_id, name, category))
+            else:
+                # Update name if it was still the generic fallback
+                to_update.append((name, p_id))
+        
+        if to_insert:
+            c.executemany(
+                "INSERT INTO product_registry (product_id, original_name, category) VALUES (?, ?, ?)",
+                to_insert
+            )
+        if to_update:
+            c.executemany(
+                "UPDATE product_registry SET original_name=? WHERE product_id=? AND original_name LIKE 'Product P%'",
+                to_update
+            )
         conn.commit()
         conn.close()
     except Exception as e:

@@ -87,7 +87,7 @@ export default function BundlesPage() {
                   </div>
                   <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <span className="badge badge-critical" style={{ fontSize: '0.7rem' }}>⚠️ {b.days_left}d stock left</span>
-                    <span className="badge badge-low" style={{ fontSize: '0.7rem' }}>🏷️ {b.dead_category}</span>
+                    <span className="badge badge-low" style={{ fontSize: '0.7rem' }}>📦 {b.dead_category}</span>
                     <span className="badge badge-indigo" style={{ fontSize: '0.7rem' }}>{b.season}</span>
                   </div>
                 </div>

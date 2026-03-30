@@ -26,54 +26,41 @@ export default function LoginPage() {
   };
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center', padding: '2rem' }}>
-      {/* Background glow orbs */}
-      <div style={{ position: 'fixed', top: '15%', left: '10%', width: 400, height: 400, background: 'radial-gradient(circle, rgba(99,102,241,0.15) 0%, transparent 70%)', borderRadius: '50%', filter: 'blur(40px)', pointerEvents: 'none' }} />
-      <div style={{ position: 'fixed', bottom: '15%', right: '10%', width: 300, height: 300, background: 'radial-gradient(circle, rgba(139,92,246,0.12) 0%, transparent 70%)', borderRadius: '50%', filter: 'blur(40px)', pointerEvents: 'none' }} />
-
-      <div style={{ width: '100%', maxWidth: 440, position: 'relative', zIndex: 1 }}>
-        {/* Logo */}
-        <div style={{ textAlign: 'center', marginBottom: '2.5rem' }} className="animate-fadeInUp">
-          <div style={{
-            width: 72, height: 72, margin: '0 auto 1.25rem',
-            background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-            borderRadius: 20, display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: '2rem', boxShadow: '0 8px 32px rgba(99,102,241,0.4)',
-          }}>
-            🤖
+    <div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}>
+      <div style={{ width: '100%', maxWidth: 400 }} className="animate-fadeInUp">
+        {/* Simplified Card */}
+        <div className="glass-card-static" style={{ padding: '2.5rem 2rem' }}>
+          <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+            <div style={{
+              width: 56, height: 56, margin: '0 auto 1rem',
+              background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+              borderRadius: 16, display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: '1.5rem', boxShadow: '0 8px 20px rgba(99,102,241,0.25)',
+            }}>
+              🤖
+            </div>
+            <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
+              AI Inventory Pro
+            </h1>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+              Intelligent Stock Management
+            </p>
           </div>
-          <h1 className="page-title" style={{ fontSize: '1.75rem' }}>
-            <span className="gradient-text">AI Inventory Pro</span>
-          </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: '0.5rem' }}>
-            India Edition · Climate-Adaptive Intelligence
-          </p>
-        </div>
-
-        {/* Card */}
-        <div className="glass-card-static animate-fadeInUp" style={{ padding: '2rem', animationDelay: '0.1s' }}>
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '0.25rem' }}>Welcome back</h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '1.75rem' }}>
-            Sign in to your inventory dashboard
-          </p>
 
           {error && (
-            <div className="alert-banner error" style={{ marginBottom: '1.25rem' }}>
+            <div className="alert-banner error" style={{ marginBottom: '1.5rem' }}>
               <span>⚠️</span>
               <span>{error}</span>
             </div>
           )}
 
           <form onSubmit={handleSubmit}>
-            <div style={{ marginBottom: '1rem' }}>
-              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Username
-              </label>
+            <div style={{ marginBottom: '1.25rem' }}>
               <input
                 id="username"
                 type="text"
                 className="input-field"
-                placeholder="e.g. admin"
+                placeholder="Username"
                 value={username}
                 onChange={e => setUsername(e.target.value)}
                 required
@@ -81,15 +68,12 @@ export default function LoginPage() {
               />
             </div>
 
-            <div style={{ marginBottom: '1.75rem' }}>
-              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Password
-              </label>
+            <div style={{ marginBottom: '1.5rem' }}>
               <input
                 id="password"
                 type="password"
                 className="input-field"
-                placeholder="••••••••"
+                placeholder="Password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 required
@@ -101,27 +85,16 @@ export default function LoginPage() {
               type="submit"
               className="btn-primary"
               disabled={loading}
-              style={{ width: '100%', justifyContent: 'center', padding: '0.875rem', fontSize: '1rem' }}
+              style={{ width: '100%', justifyContent: 'center', padding: '0.75rem', fontSize: '0.95rem' }}
             >
-              {loading ? (
-                <><span className="spinner" style={{ width: 18, height: 18, borderWidth: 2 }} /> Signing in…</>
-              ) : (
-                <><span>🔐</span> Sign In</>
-              )}
+              {loading ? <span className="spinner" style={{ width: 18, height: 18, borderWidth: 2 }} /> : 'Sign In'}
             </button>
           </form>
-        </div>
 
-        {/* Demo credentials */}
-        <div className="glass-card-static animate-fadeInUp" style={{ padding: '1rem 1.25rem', marginTop: '1rem', animationDelay: '0.2s' }}>
-          <p style={{ fontSize: '0.775rem', color: 'var(--text-muted)', marginBottom: '0.5rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Demo Credentials</p>
-          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              👤 Username: <code style={{ color: '#a5b4fc', background: 'rgba(99,102,241,0.1)', padding: '0.1em 0.4em', borderRadius: 4 }}>admin</code>
-            </span>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              🔑 Password: <code style={{ color: '#a5b4fc', background: 'rgba(99,102,241,0.1)', padding: '0.1em 0.4em', borderRadius: 4 }}>admin123</code>
-            </span>
+          <div style={{ marginTop: '2rem', paddingTop: '1.5rem', borderTop: '1px solid var(--border)', textAlign: 'center' }}>
+            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              Demo: <code style={{ color: 'var(--text-secondary)' }}>admin</code> / <code style={{ color: 'var(--text-secondary)' }}>admin123</code>
+            </p>
           </div>
         </div>
       </div>

@@ -8,7 +8,7 @@ interface PriceData {
   recommended_price: number; price_change_pct: number; daily_demand: number; days_left: number;
   stock: number; model_used: string; confidence: number; rop: number; eoq: number;
   recommendation: { action: string; urgency: string; recommended_quantity: number; reorder_point: number; economic_order_quantity: number; days_of_stock: number; confidence: number };
-  category: string; region: string; season: string;
+  category: string; season: string;
 }
 
 export default function PricingPage() {
@@ -165,10 +165,6 @@ export default function PricingPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Category</span>
                   <span className="badge badge-indigo">{data.category}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Region</span>
-                  <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{data.region}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Forecast Confidence</span>

@@ -110,7 +110,7 @@ def is_festival_season(date):
         return 1.0, "Regular Period"
 
 # ========== ADVANCED FEATURE ENGINEERING ==========
-def prepare_dataset(file_path):
+def prepare_dataset(data_input):
     """
     Comprehensive data preparation pipeline
     
@@ -121,7 +121,10 @@ def prepare_dataset(file_path):
     """
     
     # 1. Load & Clean Data
-    df = pd.read_csv(file_path, low_memory=False)
+    if isinstance(data_input, str):
+        df = pd.read_csv(data_input, low_memory=False)
+    else:
+        df = data_input.copy()
     
     # Parse dates with day-first format (Indian date format)
     df['Date'] = pd.to_datetime(df['Date'], dayfirst=True, errors='coerce')
@@ -130,6 +133,10 @@ def prepare_dataset(file_path):
     # Handle missing numeric values
     numeric_cols = df.select_dtypes(include='number').columns
     df[numeric_cols] = df[numeric_cols].fillna(0)
+    
+    # Ensure physical constraints: Stock cannot be negative
+    if 'Inventory Level' in df.columns:
+        df['Inventory Level'] = df['Inventory Level'].clip(lower=0)
     
     # 2. TEMPORAL FEATURES
     df['Year'] = df['Date'].dt.year

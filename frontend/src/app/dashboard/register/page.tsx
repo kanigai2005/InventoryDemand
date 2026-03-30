@@ -9,7 +9,6 @@ export default function RegisterPage() {
   const router = useRouter();
   const [name, setName] = useState('');
   const [category, setCategory] = useState('Groceries');
-  const [region, setRegion] = useState('North');
   const [stock, setStock] = useState(0);
   const [price, setPrice] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -21,7 +20,7 @@ export default function RegisterPage() {
     setLoading(true); setSuccess(''); setError('');
     try {
       const res = await registerProduct({
-        name, category, region, stock, price,
+        name, category, stock, price,
         username: user?.username ?? 'system'
       });
       setSuccess(res.message);
@@ -60,8 +59,7 @@ export default function RegisterPage() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                <div>
+                <div style={{ paddingBottom: '1rem' }}>
                   <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-1.5 px-1">Category</label>
                   <select className="select-field" value={category} onChange={e => setCategory(e.target.value)}>
                     <option value="Groceries">Groceries</option>
@@ -71,17 +69,6 @@ export default function RegisterPage() {
                     <option value="Home">Home</option>
                   </select>
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-1.5 px-1">Region</label>
-                  <select className="select-field" value={region} onChange={e => setRegion(e.target.value)}>
-                    <option value="North">North</option>
-                    <option value="South">South</option>
-                    <option value="East">East</option>
-                    <option value="West">West</option>
-                    <option value="Central">Central</option>
-                  </select>
-                </div>
-              </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                 <div>
@@ -128,13 +115,6 @@ export default function RegisterPage() {
               <div>
                 <strong className="block text-sm">Auto-ID Generation</strong>
                 <p className="text-xs text-gray-400">The system automatically assigns a unique Product ID (e.g., P103) based on the next available serial number.</p>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <span className="text-xl">🗺️</span>
-              <div>
-                <strong className="block text-sm">Regional Scoping</strong>
-                <p className="text-xs text-gray-400">Products are scoped to specific Indian regions to track localized demand patterns and seasonal climate impacts.</p>
               </div>
             </div>
             <div className="flex gap-3">

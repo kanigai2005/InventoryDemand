@@ -5,7 +5,7 @@ import { getAlerts } from '@/lib/api';
 interface Alert {
   product_id: string; product: string; stock: number; days_left: number;
   daily_demand: number; risk_level: string; confidence: number;
-  category: string; region: string;
+  category: string;
 }
 
 interface Summary { critical: number; high: number; medium: number; total: number; }
@@ -109,7 +109,6 @@ export default function AlertsPage() {
                   <th>Risk</th>
                   <th>Product</th>
                   <th>Category</th>
-                  <th>Region</th>
                   <th>Stock</th>
                   <th>Days Left</th>
                   <th>Daily Demand</th>
@@ -125,7 +124,6 @@ export default function AlertsPage() {
                       <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{a.product_id}</div>
                     </td>
                     <td><span className="badge badge-indigo">{a.category}</span></td>
-                    <td style={{ color: 'var(--text-secondary)' }}>{a.region}</td>
                     <td style={{ fontWeight: 600 }}>{a.stock.toLocaleString('en-IN')}</td>
                     <td>{daysBar(a.days_left)}</td>
                     <td style={{ color: '#a5b4fc' }}>{a.daily_demand.toFixed(2)}/day</td>
